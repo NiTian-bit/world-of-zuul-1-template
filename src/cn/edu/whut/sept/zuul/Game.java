@@ -1,3 +1,5 @@
+package cn.edu.whut.sept.zuul;
+
 /**
  * 该类是“World-of-Zuul”应用程序的主类。
  * 《World of Zuul》是一款简单的文本冒险游戏。用户可以在一些房间组成的迷宫中探险。
@@ -11,11 +13,12 @@
  * @author  Michael Kölling and David J. Barnes
  * @version 1.0
  */
-package cn.edu.whut.sept.zuul;
 
 public class Game
 {
+    /** 读取并解析玩家输入。 */
     private Parser parser;
+    /** 玩家当前所在的房间。 */
     private Room currentRoom;
 
     /**
@@ -92,7 +95,7 @@ public class Game
     /**
      * 执行用户输入的游戏指令.
      * @param command 待处理的游戏指令，由解析器从用户输入内容生成.
-     * @return 如果执行的是游戏结束指令，则返回true，否则返回false.
+     * @return 命令使游戏结束时返回 true，否则返回 false。
      */
     private boolean processCommand(Command command)
     {
@@ -135,6 +138,7 @@ public class Game
     /**
      * 执行go指令，向房间的指定方向出口移动，如果该出口连接了另一个房间，则会进入该房间，
      * 否则打印输出错误提示信息.
+     * @param command 移动指令，第二个词指定出口方向
      */
     private void goRoom(Command command)
     {
@@ -159,7 +163,8 @@ public class Game
     }
 
     /**
-     * 执行Quit指令，用户退出游戏。如果用户在命令中输入了其他参数，则进一步询问用户是否真的退出.
+     * 执行 quit 指令。带第二个词时提示 Quit what?，并继续游戏。
+     * @param command 要处理的退出指令
      * @return 如果游戏需要退出则返回true，否则返回false.
      */
     private boolean quit(Command command)
