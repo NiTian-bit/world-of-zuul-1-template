@@ -1,63 +1,44 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.PrintStream;
 import java.util.Scanner;
 
-/**本类是解析器类
- * 用scanner读取玩家的一行输入，并将它解析为游戏命令
- * 用{@link CommandWords}判断命令词的合法性
- * 还可以调用{@code showCommands()}方法,通过{@link CommandWords}展示所有命令
- */
-public class Parser
-{
-    /**命令词合法性检验器*/
-    private CommandWords commands;
+/** 将一行玩家输入拆成命令词和可选参数。命令是否受支持由注册表决定。 */
+public class Parser {
+    /** 逐行读取玩家命令。 */
+    private final Scanner reader;
+    /** 显示输入提示符。 */
+    private final PrintStream output;
 
-    /** 从标准输入逐行读取玩家命令。 */
-    private Scanner reader;
-
-    /**初始化一个命令词检查器和一个输入读取器*/
-    public Parser()
-    {
-        commands = new CommandWords();
-        reader = new Scanner(System.in);
+    /** 使用标准输入和标准输出创建解析器。 */
+    public Parser() {
+        this(new Scanner(System.in), System.out);
     }
+
     /**
-     * 显示输入提示符，读取一行输入，解析并存储前两个词
-     * 第一个词是命令名，第二个词是可选参数，其余词忽略
-     * @return  解析得到的命令：首词缺失或者不合法时命令词为{@code null}；
-     * 没有第二个词时自动为{@code null}
-     * */
-    public Command getCommand()
-    {
-        String inputLine;
-        String word1 = null;
-        String word2 = null;
-
-        System.out.print("> ");
-
-        // 先读完整行，避免缺少第二个词时继续等待下一行。
-        inputLine = reader.nextLine();
-
-        Scanner tokenizer = new Scanner(inputLine);
-        if(tokenizer.hasNext()) {
-            word1 = tokenizer.next();   
-            if(tokenizer.hasNext()) {
-                word2 = tokenizer.next();
-            }
-        }
-
-        if(commands.isCommand(word1)) {
-            return new Command(word1, word2);
-        }
-        else {
-            return new Command(null, word2);
-        }
+     * 使用给定的输入和输出创建解析器，不关闭调用方提供的资源。
+     * @param reader 玩家输入
+     * @param output 提示符输出
+     */
+    Parser(Scanner reader, PrintStream output) {
+        this.reader = reader;
+        this.output = output;
     }
+
     /**
-     * 将游戏支持的命令词打印到标准输出
-     * */
-    public void showCommands()
-    {
-        commands.showAll();
+     * 读取一行，仅保留前两个词；空行生成没有命令词的对象。
+     * @return 解析后的命令；输入结束时返回 null
+     */
+    public Command getCommand() {
+        output.print("> ");
+        if (!reader.hasNextLine()) {
+            return null;
+        }
+        // 逐行解析，缺少参数时不会读到下一条命令。
+        try (Scanner tokenizer = new Scanner(reader.nextLine())) {
+            String word = tokenizer.hasNext() ? tokenizer.next() : null;
+            String argument = tokenizer.hasNext() ? tokenizer.next() : null;
+            return new Command(word, argument);
+        }
     }
 }

@@ -1,18 +1,23 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.HashMap;
 
 /**
  *房间类
- * 表示游戏地图中的一个房间，保存各方向通往的房间，并且有本房间的描述
+ * 表示游戏地图中的一个房间，保存各方向通往的房间，并保存本房间的描述和物品
  * */
 public class Room
 {
     /** 创建房间时传入的简短描述。 */
-    private String description;
+    private final String description;
     /** 出口表：键是方向，值是该方向通往的房间。 */
-    private HashMap<String, Room> exits;
+    private final HashMap<String, Room> exits;
+    /** 按放入顺序保存房间里的物品。 */
+    private final List<Item> items = new ArrayList<>();
     /**
      * 创建一个带有指定描述的房间，新房间没有出口
      *
@@ -75,6 +80,28 @@ public class Room
     {
         return exits.get(direction);
     }
+
+    /**
+     * 放入一件物品。房间没有物品数量上限。
+     * @param item 要放入的物品
+     */
+    public void addItem(Item item) {
+        items.add(Objects.requireNonNull(item));
+    }
+
+    /**
+     * 获取按放入顺序排列的物品。
+     * @return 房间物品列表的不可修改副本
+     */
+    public List<Item> getItems() {
+        return List.copyOf(items);
+    }
+
+    /**
+     * 处理进入房间的效果；普通房间直接作为落点。
+     * @return 玩家实际到达的房间
+     */
+    Room onEnter() {
+        return this;
+    }
 }
-
-

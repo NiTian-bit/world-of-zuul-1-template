@@ -1,0 +1,91 @@
+package cn.edu.whut.sept.zuul;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Random;
+import java.util.Scanner;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** 通过真实命令输入校验注册分派、状态变化和交互输出。 */
+class GameTest {
+    /** 验证旧命令、未知命令和空输入的行为，并确认新命令出现在帮助中。 */
+    @Test
+    void dispatchesRegisteredCommandsAndPreservesOriginalBehavior() {
+        String output = play("help\n\nxyz\ngo\ngo east\ngo up\nquit now\nquit\nlook", new Random(0));
+        containsInOrder(output, "go  quit  help  look  back", "I don't know what you mean...",
+                "I don't know what you mean...", "Go where?", "You are in a lecture theater.",
+                "There is no door!", "Quit what?", "Thank you for playing.  Good bye.");
+        assertFalse(output.contains("lecture notes"), "quit 之后不能继续执行 look");
+    }
+
+    /** 验证空房间、多物品及重复查看时的位置。 */
+    @Test
+    void lookShowsEmptyAndPopulatedRoomsWithoutMoving() {
+        String output = play("look\ngo south\nlook extra\nlook\nlook\nback\nlook", new Random(0));
+        containsInOrder(output, "There are no items here.", "You are in a computing lab.",
+                "Look does not take an argument.", "You are in a computing lab.", "Exits:",
+                "spare keyboard (1.2 kg)", "network cable (0.3 kg)",
+                "You are in a computing lab.", "spare keyboard (1.2 kg)", "network cable (0.3 kg)",
+                "You are outside the main entrance of the university.", "There are no items here.");
+    }
+
+    /** 验证单步和多步回退，失败移动及带参数的回退不会消耗历史。 */
+    @Test
+    void backRetracesSuccessfulMovesOnly() {
+        String output = play("back\ngo south\ngo east\ngo up\nback now\nback\nback\nback", new Random(0));
+        containsInOrder(output, "There is no previous room.", "You are in a computing lab.",
+                "You are in the computing admin office.", "There is no door!",
+                "Back does not take an argument.", "You are in a computing lab.",
+                "You are outside the main entrance of the university.", "There is no previous room.");
+    }
+
+    /** 验证传送与回退的完整路线；固定种子使落点可重现。 */
+    @Test
+    void backAfterTeleportReturnsToTheDepartureRoom() {
+        String output = play("go south\ngo east\ngo north\nlook\nback\nback\nback\nback", new Random(0));
+        containsInOrder(output, "You are in the computing admin office.",
+                "The teleport room sends you somewhere else!", "You are in the campus pub.",
+                "You are in the campus pub.", "You are in the computing admin office.",
+                "You are in a computing lab.", "You are outside the main entrance of the university.",
+                "There is no previous room.");
+    }
+
+    /** 验证输入结束时正常退出。 */
+    @Test
+    void exitsAtEndOfInput() {
+        assertTrue(play("", new Random(0)).contains("Thank you for playing.  Good bye."));
+    }
+
+    /**
+     * 执行脚本化输入并返回终端文本。
+     * @param input 每行一条命令
+     * @param random 用于传送的随机数生成器
+     * @return 捕获到的游戏输出
+     */
+    private static String play(String input, Random random) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (Scanner scanner = new Scanner(input);
+             PrintStream output = new PrintStream(bytes, true, StandardCharsets.UTF_8)) {
+            new Game(scanner, output, random).play();
+        }
+        return bytes.toString(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * 验证提示与房间名称按命令执行顺序出现。
+     * @param output 游戏输出
+     * @param fragments 依次应出现的片段
+     */
+    private static void containsInOrder(String output, String... fragments) {
+        int position = 0;
+        for (String fragment : fragments) {
+            int found = output.indexOf(fragment, position);
+            assertTrue(found >= 0, () -> "未找到预期输出：" + fragment + "\n" + output);
+            position = found + fragment.length();
+        }
+    }
+}

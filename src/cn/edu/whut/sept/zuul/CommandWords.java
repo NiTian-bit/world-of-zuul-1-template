@@ -1,49 +1,42 @@
 package cn.edu.whut.sept.zuul;
 
-/**
- * CommandWords类
- * 表示一个命令集操作器，保存游戏支持的命令词
- * 可用于判别命令词是否合法，可展示出游戏支持的所有命令词
- * */
-public class CommandWords
-{
-    /** 游戏支持的命令词，按帮助信息中的显示顺序排列。 */
-    private static final String[] validCommands = {
-            "go", "quit", "help"
-    };
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Predicate;
+
+/** 保存命令及其处理器，也为帮助信息提供命令列表。 */
+final class CommandWords {
+    /** 创建空命令表，等待游戏注册处理器。 */
+    CommandWords() {}
+
+    /** 按注册顺序保存命令，保证帮助列表顺序稳定。 */
+    private final Map<String, Predicate<Command>> handlers = new LinkedHashMap<>();
 
     /**
-     * 创建一个命令集操作器，暂时无参空方法
-     * */
-    public CommandWords()
-    {
-        // nothing to do at the moment...
+     * 注册一个命令。处理器返回 true 表示结束游戏。
+     * @param word 命令词
+     * @param handler 执行命令的处理器
+     */
+    void register(String word, Predicate<Command> handler) {
+        if (handlers.putIfAbsent(word, handler) != null) {
+            throw new IllegalArgumentException("Duplicate command: " + word);
+        }
     }
 
     /**
-     * 判断某命令词是否被游戏支持，
-     * @param aString 需要被判别的字符串
-     * @return  命令词合法则返回true,否则返回false
-     * */
-    public boolean isCommand(String aString)
-    {
-        for(int i = 0; i < validCommands.length; i++) {
-            // 由已知的命令词调用 equals，输入为 null 时也能安全比较。
-            if(validCommands[i].equals(aString))
-                return true;
-        }
-        return false;
+     * 查找已注册的处理器。
+     * @param word 命令词，允许为空
+     * @return 对应处理器；未注册时返回 null
+     */
+    Predicate<Command> find(String word) {
+        return handlers.get(word);
     }
 
     /**
-     * 在标准输出中，打印游戏支持的所有命令词
-     * 打印格式为：命令词 命令词......
-     * */
-    public void showAll()
-    {
-        for(String command: validCommands) {
-            System.out.print(command + "  ");
-        }
-        System.out.println();
+     * 集中生成帮助列表。
+     * @return 按注册顺序排列的命令词
+     */
+    String names() {
+        return String.join("  ", handlers.keySet());
     }
 }
