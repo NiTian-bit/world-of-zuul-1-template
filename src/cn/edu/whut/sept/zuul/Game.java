@@ -7,7 +7,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
 import java.util.List;
-import java.util.Random;
 import java.util.Scanner;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -34,23 +33,22 @@ public class Game {
     /** 进入房间或回退时是否自动显示物品。 */
     private boolean autoItems;
 
-    /** 使用标准输入输出及随机数生成器启动新游戏。 */
+    /** 使用标准输入输出启动新游戏。 */
     public Game() {
-        this(new Scanner(System.in), System.out, new Random(), new GameStore(Path.of("zuul.db")));
+        this(new Scanner(System.in), System.out, new GameStore(Path.of("zuul.db")));
     }
 
     /**
      * 初始化游戏，可提供固定输入或随机数生成器以重复验证游戏行为。
      * @param input 命令输入
      * @param output 游戏输出
-     * @param random 选择传送目的地的随机数生成器
      * @param store 本地数据库
      */
-    Game(Scanner input, PrintStream output, Random random, GameStore store) {
+    Game(Scanner input, PrintStream output, GameStore store) {
         this.output = output;
         this.store = store;
         parser = new Parser(input, output);
-        createRooms(random);
+        createRooms();
         commands.register("go", this::goRoom);
         commands.register("quit", this::quit);
         commands.register("help", this::printHelp);
@@ -67,16 +65,14 @@ public class Game {
     }
 
     /**
-     * 保留原版地图，增加样例物品和行政办公室北面的传送室。
-     * @param random 用于传送室的随机数生成器
+     * 保留原版地图并增加样例物品。
      */
-    private void createRooms(Random random) {
+    private void createRooms() {
         Room outside = new Room("outside the main entrance of the university");
         Room theater = new Room("in a lecture theater");
         Room pub = new Room("in the campus pub");
         Room lab = new Room("in a computing lab");
         Room office = new Room("in the computing admin office");
-        Room portal = new TeleportRoom("in a teleport room", List.of(outside, theater, pub, lab), random);
 
         outside.setExit("east", theater);
         outside.setExit("south", lab);
@@ -86,7 +82,6 @@ public class Game {
         lab.setExit("north", outside);
         lab.setExit("east", office);
         office.setExit("west", lab);
-        office.setExit("north", portal);
 
         lab.addItem(new Item("spare keyboard", 1.2));
         lab.addItem(new Item("network cable", 0.3));
@@ -145,7 +140,7 @@ public class Game {
     }
 
     /**
-     * 沿给定方向移动；进入传送室和到达落点合计为一次移动。
+     * 沿给定方向移动。
      * @param command 第二个词给出出口方向
      * @return false，继续游戏
      */
@@ -160,13 +155,9 @@ public class Game {
             return false;
         }
 
-        Room arrival = nextRoom.onEnter();
-        // 只记录成功移动的出发点，传送室不会成为历史中的中转站。
+        // 只记录成功移动的出发点。
         history.push(currentRoom);
-        currentRoom = arrival;
-        if (arrival != nextRoom) {
-            output.println("The teleport room sends you somewhere else!");
-        }
+        currentRoom = nextRoom;
         showRoom(autoItems);
         return false;
     }

@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.sql.DriverManager;
-import java.util.Random;
 import java.util.Scanner;
 
 import org.junit.jupiter.api.Test;
@@ -22,7 +21,7 @@ class GameTest {
     /** 验证旧命令、未知命令和空输入的行为，并确认新命令出现在帮助中。 */
     @Test
     void dispatchesRegisteredCommandsAndPreservesOriginalBehavior() {
-        String output = play("help\n\nxyz\ngo\ngo east\ngo up\nquit now\nquit\nlook", new Random(0));
+        String output = play("help\n\nxyz\ngo\ngo east\ngo up\nquit now\nquit\nlook");
         containsInOrder(output, "go  quit  help  look  back", "I don't know what you mean...",
                 "I don't know what you mean...", "Go where?", "You are in a lecture theater.",
                 "There is no door!", "Quit what?", "Thank you for playing.  Good bye.");
@@ -32,7 +31,7 @@ class GameTest {
     /** 验证空房间、多物品及重复查看时的位置。 */
     @Test
     void lookShowsEmptyAndPopulatedRoomsWithoutMoving() {
-        String output = play("look\ngo south\nlook extra\nlook\nlook\nback\nlook", new Random(0));
+        String output = play("look\ngo south\nlook extra\nlook\nlook\nback\nlook");
         containsInOrder(output, "There are no items here.", "You are in a computing lab.",
                 "Look does not take an argument.", "You are in a computing lab.", "Exits:",
                 "spare keyboard (1.2 kg)", "network cable (0.3 kg)",
@@ -43,39 +42,28 @@ class GameTest {
     /** 验证单步和多步回退，失败移动及带参数的回退不会消耗历史。 */
     @Test
     void backRetracesSuccessfulMovesOnly() {
-        String output = play("back\ngo south\ngo east\ngo up\nback now\nback\nback\nback", new Random(0));
+        String output = play("back\ngo south\ngo east\ngo up\nback now\nback\nback\nback");
         containsInOrder(output, "There is no previous room.", "You are in a computing lab.",
                 "You are in the computing admin office.", "There is no door!",
                 "Back does not take an argument.", "You are in a computing lab.",
                 "You are outside the main entrance of the university.", "There is no previous room.");
     }
 
-    /** 验证传送与回退的完整路线；固定种子使落点可重现。 */
-    @Test
-    void backAfterTeleportReturnsToTheDepartureRoom() {
-        String output = play("go south\ngo east\ngo north\nlook\nback\nback\nback\nback", new Random(0));
-        containsInOrder(output, "You are in the computing admin office.",
-                "The teleport room sends you somewhere else!", "You are in the campus pub.",
-                "You are in the campus pub.", "You are in the computing admin office.",
-                "You are in a computing lab.", "You are outside the main entrance of the university.",
-                "There is no previous room.");
-    }
-
     /** 验证输入结束时正常退出。 */
     @Test
     void exitsAtEndOfInput() {
-        assertTrue(play("", new Random(0)).contains("Thank you for playing.  Good bye."));
+        assertTrue(play("").contains("Thank you for playing.  Good bye."));
     }
 
     /** 验证跨实例存档、覆盖、设置和回退顺序。 */
     @Test
     void restoresLatestSaveAndIndependentSettingAcrossSessions() {
-        containsInOrder(play("go west\nsave\nback\ngo south\ngo east\nsave\nautoitems on\nquit", new Random(0)),
+        containsInOrder(play("go west\nsave\nback\ngo south\ngo east\nsave\nautoitems on\nquit"),
                 "Game saved.", "Game saved.", "Auto items: on");
-        containsInOrder(play("autoitems\nload\nback\nback\nback\nautoitems off\nquit", new Random(0)),
+        containsInOrder(play("autoitems\nload\nback\nback\nback\nautoitems off\nquit"),
                 "Auto items: on", "Game loaded.", "computing admin office", "computing lab",
                 "spare keyboard", "outside the main entrance", "There is no previous room.", "Auto items: off");
-        String thirdSession = play("autoitems\nload\nback\nquit", new Random(0));
+        String thirdSession = play("autoitems\nload\nback\nquit");
         containsInOrder(thirdSession, "Auto items: off", "Game loaded.", "computing admin office", "computing lab");
         assertFalse(thirdSession.contains("spare keyboard"));
     }
@@ -83,16 +71,16 @@ class GameTest {
     /** 验证没有存档和存档引用未知房间时保留当前状态。 */
     @Test
     void missingOrIncompatibleSaveDoesNotReplacePosition() throws Exception {
-        containsInOrder(play("load\nquit", new Random(0)), "No saved game.", "Good bye.");
+        containsInOrder(play("load\nquit"), "No saved game.", "Good bye.");
         new GameStore(databaseDirectory.resolve("game.db")).save("lab", java.util.List.of("unknown"));
-        containsInOrder(play("go west\nload\nlook\nback\nquit", new Random(0)),
+        containsInOrder(play("go west\nload\nlook\nback\nquit"),
                 "campus pub", "Saved game refers to an unknown room.", "campus pub", "outside the main entrance");
     }
 
     /** 首次只查看设置和读档不会创建数据库。 */
     @Test
     void readOnlyCommandsDoNotCreateDatabase() {
-        containsInOrder(play("autoitems\nload\nquit", new Random(0)), "Auto items: off", "No saved game.");
+        containsInOrder(play("autoitems\nload\nquit"), "Auto items: off", "No saved game.");
         assertTrue(Files.notExists(databaseDirectory.resolve("game.db")));
     }
 
@@ -106,7 +94,7 @@ class GameTest {
             sql.executeUpdate("CREATE TABLE user_settings (id INTEGER PRIMARY KEY, auto_items INTEGER)");
             sql.executeUpdate("INSERT INTO user_settings VALUES (1, 1)");
         }
-        containsInOrder(play("autoitems\nload\nback\nback\nback\nback\nquit", new Random(0)),
+        containsInOrder(play("autoitems\nload\nback\nback\nback\nback\nquit"),
                 "Auto items: on", "Game loaded.", "computing lab", "spare keyboard", "outside the main entrance",
                 "campus pub", "outside the main entrance", "There is no previous room.");
     }
@@ -114,14 +102,13 @@ class GameTest {
     /**
      * 执行脚本化输入并返回终端文本。
      * @param input 每行一条命令
-     * @param random 用于传送的随机数生成器
      * @return 捕获到的游戏输出
      */
-    private String play(String input, Random random) {
+    private String play(String input) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (Scanner scanner = new Scanner(input);
              PrintStream output = new PrintStream(bytes, true, StandardCharsets.UTF_8)) {
-            new Game(scanner, output, random, new GameStore(databaseDirectory.resolve("game.db"))).play();
+            new Game(scanner, output, new GameStore(databaseDirectory.resolve("game.db"))).play();
         }
         return bytes.toString(StandardCharsets.UTF_8);
     }
