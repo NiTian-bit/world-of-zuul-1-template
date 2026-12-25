@@ -123,6 +123,14 @@ class GameTest {
         assertTrue(Files.notExists(databaseDirectory.resolve("game.db")));
     }
 
+    /** 无效存档、读档和设置参数应得到提示，且不创建数据库。 */
+    @Test
+    void invalidPersistenceCommandsLeaveDatabaseUntouched() {
+        containsInOrder(play("save extra\nload extra\nautoitems maybe\nautoitems\nquit", new Random(0)),
+                "Usage: save", "Usage: load", "Usage: autoitems [on|off]", "Auto items: off");
+        assertTrue(Files.notExists(databaseDirectory.resolve("game.db")));
+    }
+
     /** 用旧版 SQL 表直接生成样例，验证无需迁移，并保留重复访问的房间。 */
     @Test
     void restoresLegacyDatabaseWithRepeatedRooms() throws Exception {

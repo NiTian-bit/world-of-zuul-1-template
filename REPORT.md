@@ -66,29 +66,53 @@ classDiagram
 2. **单步回退。** 一次成功移动会把出发房间压入历史栈。输入一次 back，取出栈顶房间并回到那里，无须寻找反向出口。
 3. **多级回退。** 连续输入 back 按相反顺序取出各次移动的出发房间。回退不会再次写入历史；无效方向、缺少移动参数和带参数的 back 也不会修改已有记录。历史耗尽后再次回退，会提示没有前一个房间。
 4. **随机传送室。** 从行政办公室向北可以进入传送室。每次进入都会从正门外、阶梯教室、校园酒吧和计算机实验室中抽取一个落点。进入传送室并到达目的地算一次移动，因此从落点输入 back 会回到行政办公室。普通房间和传送室通过 Room.onEnter 实现不同的进入行为，移动命令统一调用这一方法。
+5. **本地数据库（README 选项 8）。** GameStore 通过 JDBC 访问 SQLite。`game_save` 表保存当前位置的固定房间编号和按栈顶到栈底排列的历史；`user_settings` 表独立保存自动显示物品的开关。`save` 覆盖唯一存档，`load` 恢复位置和历史。读档前验证全部房间编号，避免部分恢复后破坏当前状态。`autoitems on` 和 `autoitems off` 立即保存设置，下次启动自动读取；直接输入 `autoitems` 可查询。退出不会自动存档，静态地图和默认物品仍由程序初始化。 存档快照分别保存位置与历史；首次只读查询不创建文件，已有数据库使用只读连接，旧版表结构仍可直接读取。
 
 ## 4. 运行与测试结果
 
-**功能扩充点 8：本地数据库。** GameStore 通过 JDBC 访问 SQLite。`game_save` 表保存当前位置的固定房间编号和按栈顶到栈底排列的历史；`user_settings` 表独立保存自动显示物品的开关。`save` 覆盖唯一存档，`load` 恢复位置和历史。读档前验证全部房间编号，避免部分恢复后破坏当前状态。`autoitems on` 和 `autoitems off` 立即保存设置，下次启动自动读取；直接输入 `autoitems` 可查询。退出不会自动存档，静态地图和默认物品仍由程序初始化。
-
-在仓库根目录使用 JDK 11 或更高版本和 Maven 执行：
+使用 JDK 11 或更高版本和 Maven，在仓库根目录执行：
 
 ~~~powershell
-mvn test
+mvn clean test
 mvn compile exec:java
 ~~~
 
-本地使用 JDK 21 按 Java 11 目标编译。15 项 JUnit 测试全部通过。数据库测试在临时目录中运行，不使用玩家的存档。主源码通过严格编译和 Javadoc 检查。
+使用 JDK 21 按 Java 11 目标进行干净构建，共运行 **18 项 JUnit 测试**：CommandWordsTest 2 项、GameTest 11 项、RoomTest 5 项，失败、错误和跳过均为 0。Maven 将结果写入 `target/surefire-reports/`。命令测试使用脚本化输入，传送测试控制随机下标或种子，数据库测试使用独立临时目录。
 
-复验后将当前位置和回退历史封装为独立的存档字段，读档不再依赖列表第一个元素的约定。首次只查询设置或读档时不会生成数据库文件；已有数据库以只读方式查询。测试还用原有表格式直接生成样例，验证无需迁移即可恢复存档，包括多次经过同一房间的回退路线。
+### 单元测试与功能回归用例
 
-| 检查 | 实际验证结果 |
+| 测试类 | 用例 | 验证点 |
+| --- | --- | --- |
+| [CommandWordsTest](test/cn/edu/whut/sept/zuul/CommandWordsTest.java) | `registeredCommandIsListedAndDispatchable` | 注册新命令后，帮助名单按注册顺序展示，查表可执行，未知命令无匹配。 |
+| [CommandWordsTest](test/cn/edu/whut/sept/zuul/CommandWordsTest.java) | `duplicateRegistrationPreservesOriginalHandler` | 重复注册报错，原处理器仍保留。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `dispatchesRegisteredCommandsAndPreservesOriginalBehavior` | 帮助、空输入、未知命令、正常移动、无效方向、缺少方向及退出逻辑回归。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `exitsAtEndOfInput` | 输入流结束时正常退出。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `lookShowsEmptyAndPopulatedRoomsWithoutMoving` | 显示空房间、出口及多件物品重量；拒绝带参数的 look，重复查看不移动。 |
+| [RoomTest](test/cn/edu/whut/sept/zuul/RoomTest.java) | `keepsAllItemsWithoutExposingRoomInventory` | 验证重名物品、插入顺序及返回列表的不可修改性。 |
+| [RoomTest](test/cn/edu/whut/sept/zuul/RoomTest.java) | `rejectsInvalidItems` | 拒绝空白描述、负重量和 NaN。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `backRetracesSuccessfulMovesOnly` | 第一次 back 回到上一房间，连续 back 回到起点；失败移动和错误参数不改变历史。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `backAfterTeleportReturnsToTheDepartureRoom` | 固定落点可复现；从落点回退至传送前的行政办公室。 |
+| [RoomTest](test/cn/edu/whut/sept/zuul/RoomTest.java) | `teleportSelectsAgainOnEveryEntry` | 连续进入分别抽取候选；修改原列表不改变房间的落点配置。 |
+| [RoomTest](test/cn/edu/whut/sept/zuul/RoomTest.java) | `teleportRequiresOrdinaryDestinations` | 拒绝空候选列表和另一个传送室。 |
+| [RoomTest](test/cn/edu/whut/sept/zuul/RoomTest.java) | `teleportRejectsDuplicateDestinations` | 拒绝重复落点，避免同一房间获得额外抽签机会。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `savesSecondTeleportLandingAndRestoresRouteWithoutDrawingAgain` | 连续传送后保存，跨会话恢复落点及回退路线；读档和回退不抽签。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `restoresLatestSaveAndIndependentSettingAcrossSessions` | 覆盖单槽存档，跨会话恢复位置和历史；显示设置独立保存并影响房间输出。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `missingOrIncompatibleSaveDoesNotReplacePosition` | 无存档时提示；存档含未知房间时保留当前位置和历史。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `readOnlyCommandsDoNotCreateDatabase` | 查询默认设置或无档读档不创建数据库。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `invalidPersistenceCommandsLeaveDatabaseUntouched` | 无效存档、读档和设置参数给出用法提示，不创建数据库。 |
+| [GameTest](test/cn/edu/whut/sept/zuul/GameTest.java) | `restoresLegacyDatabaseWithRepeatedRooms` | 用旧表样例检查免迁移读档，保留重复房间及其回退顺序。 |
+
+### 手动复验路线
+
+启动后依次输入 `help`、`go south`、`look`、`go east`、`go north`、`save`、`quit`。在实验室能看到两件物品，从行政办公室进入传送室后保存的是实际落点。重启并输入 `load`，连续三次 `back` 应依次到达行政办公室、实验室、正门外；再回退一次应提示没有上一房间。传送和读档的实际结果以上表的自动化用例为准。
+
+## 5. README 要求与交付对照
+
+| 任务要求 | 仓库中的交付与验证 |
 | --- | --- |
-| 命令分派回归 | help 列出原命令和 look、back；空行和未知命令得到提示；go 缺参数或方向无效时给出对应提示；quit now 继续，quit 退出。 |
-| 房间与物品 | look 可显示空房间和多件物品；重复查看不改变位置；房间列表可保存重名物品，调用方不能修改返回的列表。 |
-| 单步和多级回退 | 从行政办公室回到实验室，再回到正门外，继续回退时给出提示；失败移动和带参数的 back 均不改变历史。 |
-| 传送 | 拒绝重复的候选房间，避免该房间获得额外抽签机会。测试依次指定正门外和实验室作为两次落点，第二次到达后保存，再启动新会话读档，验证从实验室依次退回行政办公室、实验室和正门外；读档与回退均不触发抽签。 |
-| 输入结束 | 输入流结束后正常退出。 |
-| 数据库 | 验证覆盖存档、跨实例恢复位置和回退顺序、设置跨实例保留，以及无存档和存档编号无效时保留当前位置。 |
-
-命令行复验可按顺序输入 help、look、go south、look、go east、go north、back、back、back、back、quit。实际运行中，实验室显示了键盘和网线；本次随机落点为校园酒吧，随后依次退回行政办公室、实验室、正门外，再收到没有前一个房间的提示。随机落点可能变化，回退路线按同一规则处理。
+| Fork、克隆、运行原版、分析结构 | 已在个人 Fork 完成开发。第 1 节记录结构、类职责和原版移动流程，并提供截图、Draw.io 原图和 Mermaid 简图。 |
+| 按 Javadoc 标注源码 | 提交 `44e334f` 补充样例注释，后续为新增类和方法补齐注释。`package-info.java` 说明包职责，类和方法注释说明参数、返回值及异常，关键代码片段解释回退和抽签规则。 |
+| 分析并改善设计 | 第 2 节说明命令注册表如何统一查找、分派和帮助展示；第 3 节说明历史、传送与持久化的设计取舍。 |
+| 选择功能并完整实现 | 已实现题目选项 1、2、3、4、8。其中 2 和 3 由同一个历史栈实现；其余选项属于可选示例。 |
+| 编写并执行测试 | 第 4 节列出全部 18 项测试与对应验证点，并给出复验命令。 |
+| 提交代码、UML 和报告 | 代码、测试和报告均纳入版本控制。`f6cdf1e` 扩充命令与房间交互，`a6f55cb` 改进 SQLite，`612b8e0` 改进随机传送。 |
