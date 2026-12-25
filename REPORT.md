@@ -15,6 +15,8 @@ World of Zuul 是一个 Java 文本冒险游戏。原版地图有大学正门外
 
 ### 原版 UML 类图
 
+![原版 World of Zuul UML 类图截图](docs/original-class-diagram.png)
+
 另附[可编辑的 Draw.io 类图](docs/软件工程实践类图.drawio)，保留提交时提供的原图。下方改进版 Mermaid 图包含本次新增的数据库类。
 
 ~~~mermaid
