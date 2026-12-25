@@ -96,4 +96,12 @@ public class Room
     public List<Item> getItems() {
         return List.copyOf(items);
     }
+
+    /**
+     * 处理进入房间的效果；普通房间直接作为落点。
+     * @return 玩家实际到达的房间
+     */
+    Room onEnter() {
+        return this;
+    }
 }
