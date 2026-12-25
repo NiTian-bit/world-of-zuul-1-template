@@ -15,7 +15,7 @@ World of Zuul 是一个 Java 文本冒险游戏。原版地图有大学正门外
 
 ### 原版 UML 类图
 
-另附[可编辑的 Draw.io 类图](docs/软件工程实践类图.drawio)，保留提交时提供的原图。下方改进版 Mermaid 图包含本次新增的数据库类。
+另附[可编辑的 Draw.io 类图](docs/软件工程实践类图.drawio)，保留提交时提供的原图。
 
 ~~~mermaid
 classDiagram
@@ -45,7 +45,6 @@ classDiagram
     Main ..> Game : 创建并启动
     Game --> Parser : 读取命令
     Game --> CommandWords : 注册与查找处理器
-    Game --> GameStore : 存取进度和设置
     Game ..> Command : 分派
     Parser ..> Command : 创建
     CommandWords ..> Command : 处理器参数
@@ -65,16 +64,14 @@ classDiagram
 
 ## 4. 运行与测试结果
 
-**功能扩充点 8：本地数据库。** GameStore 通过 JDBC 访问 SQLite。`game_save` 表保存当前位置的固定房间编号和按栈顶到栈底排列的历史；`user_settings` 表独立保存自动显示物品的开关。`save` 覆盖唯一存档，`load` 恢复位置和历史。读档前验证全部房间编号，避免部分恢复后破坏当前状态。`autoitems on` 和 `autoitems off` 立即保存设置，下次启动自动读取；直接输入 `autoitems` 可查询。退出不会自动存档，静态地图和默认物品仍由程序初始化。
-
 在仓库根目录使用 JDK 11 或更高版本和 Maven 执行：
 
 ~~~powershell
 mvn test
-mvn compile exec:java
+java -cp target/classes cn.edu.whut.sept.zuul.Main
 ~~~
 
-本地使用 JDK 21 按 Java 11 目标编译。11 项 JUnit 测试全部通过，其中 9 项覆盖现有游戏行为，2 项覆盖数据库读写。数据库测试在临时目录中运行，不使用玩家的存档。主源码通过严格编译和 Javadoc 检查。
+本地已使用 JDK 21 按 Java 11 目标编译，执行 Maven 离线测试，共运行 9 项，全部通过，无失败、错误或跳过。主源码还通过了 javac 的全量警告检查及 Javadoc 的严格生成检查。
 
 | 检查 | 实际验证结果 |
 | --- | --- |
@@ -83,6 +80,5 @@ mvn compile exec:java
 | 单步和多级回退 | 从行政办公室回到实验室，再回到正门外，继续回退时给出提示；失败移动和带参数的 back 均不改变历史。 |
 | 传送 | 固定随机条件下验证指定落点；连续两次进入分别使用两次抽取结果；从落点回退回到行政办公室。 |
 | 输入结束 | 输入流结束后正常退出。 |
-| 数据库 | 验证覆盖存档、跨实例恢复位置和回退顺序、设置跨实例保留，以及无存档和存档编号无效时保留当前位置。 |
 
 命令行复验可按顺序输入 help、look、go south、look、go east、go north、back、back、back、back、quit。实际运行中，实验室显示了键盘和网线；本次随机落点为校园酒吧，随后依次退回行政办公室、实验室、正门外，再收到没有前一个房间的提示。随机落点可能变化，回退路线按同一规则处理。

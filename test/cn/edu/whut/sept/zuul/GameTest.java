@@ -3,20 +3,15 @@ package cn.edu.whut.sept.zuul;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.Random;
 import java.util.Scanner;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /** 通过真实命令输入校验注册分派、状态变化和交互输出。 */
 class GameTest {
-    /** 每项测试使用独立的数据库。 */
-    @TempDir
-    Path databaseDirectory;
     /** 验证旧命令、未知命令和空输入的行为，并确认新命令出现在帮助中。 */
     @Test
     void dispatchesRegisteredCommandsAndPreservesOriginalBehavior() {
@@ -65,39 +60,17 @@ class GameTest {
         assertTrue(play("", new Random(0)).contains("Thank you for playing.  Good bye."));
     }
 
-    /** 验证跨实例存档、覆盖、设置和回退顺序。 */
-    @Test
-    void restoresLatestSaveAndIndependentSettingAcrossSessions() {
-        containsInOrder(play("go west\nsave\nback\ngo south\ngo east\nsave\nautoitems on\nquit", new Random(0)),
-                "Game saved.", "Game saved.", "Auto items: on");
-        containsInOrder(play("autoitems\nload\nback\nback\nback\nautoitems off\nquit", new Random(0)),
-                "Auto items: on", "Game loaded.", "computing admin office", "computing lab",
-                "spare keyboard", "outside the main entrance", "There is no previous room.", "Auto items: off");
-        String thirdSession = play("autoitems\nload\nback\nquit", new Random(0));
-        containsInOrder(thirdSession, "Auto items: off", "Game loaded.", "computing admin office", "computing lab");
-        assertFalse(thirdSession.contains("spare keyboard"));
-    }
-
-    /** 验证没有存档和存档引用未知房间时保留当前状态。 */
-    @Test
-    void missingOrIncompatibleSaveDoesNotReplacePosition() throws Exception {
-        containsInOrder(play("load\nquit", new Random(0)), "No saved game.", "Good bye.");
-        new GameStore(databaseDirectory.resolve("game.db")).save("lab", java.util.List.of("unknown"));
-        containsInOrder(play("go west\nload\nlook\nback\nquit", new Random(0)),
-                "campus pub", "Saved game refers to an unknown room.", "campus pub", "outside the main entrance");
-    }
-
     /**
      * 执行脚本化输入并返回终端文本。
      * @param input 每行一条命令
      * @param random 用于传送的随机数生成器
      * @return 捕获到的游戏输出
      */
-    private String play(String input, Random random) {
+    private static String play(String input, Random random) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (Scanner scanner = new Scanner(input);
              PrintStream output = new PrintStream(bytes, true, StandardCharsets.UTF_8)) {
-            new Game(scanner, output, random, new GameStore(databaseDirectory.resolve("game.db"))).play();
+            new Game(scanner, output, random).play();
         }
         return bytes.toString(StandardCharsets.UTF_8);
     }
