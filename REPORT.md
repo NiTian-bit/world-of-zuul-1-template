@@ -17,7 +17,9 @@ World of Zuul 是一个 Java 文本冒险游戏。原版地图有大学正门外
 
 ![原版 World of Zuul UML 类图截图](docs/original-class-diagram.png)
 
-另附[可编辑的 Draw.io 类图](docs/软件工程实践类图.drawio)，保留提交时提供的原图。下方改进版 Mermaid 图包含本次新增的数据库类。
+另附[可编辑的 Draw.io 类图](docs/软件工程实践类图.drawio)，保留提交时提供的原图。改进后的 Mermaid 简图包含新增的数据库类。
+
+#### 原版 UML 类图（简图）
 
 ~~~mermaid
 classDiagram
@@ -40,7 +42,7 @@ classDiagram
 
 现在 CommandWords 使用 LinkedHashMap 保存命令词和处理器。Game 初始化时为各命令注册对应的方法；processCommand 查到处理器后直接执行，没查到则提示未知命令。Parser 只负责拆分输入，help 从注册表读取命令名。处理器返回 true 时主循环结束；正常移动、查看和回退均返回 false。这样加入 look 和 back 时，不需要改动分派方法，也不需要另维护一份帮助名单。输入到达末尾时，主循环也能正常结束。
 
-### 改进后 UML 类图
+### 改进后 UML 类图（简图）
 
 ~~~mermaid
 classDiagram
