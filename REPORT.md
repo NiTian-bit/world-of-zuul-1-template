@@ -34,6 +34,21 @@ classDiagram
 
 以从起点输入 go east 为例，Parser 将它拆成 go 和 east，先用 CommandWords 检查 go，再生成 Command。Game 的 processCommand 选中移动分支，查询当前房间的 east 出口，最后把当前位置更新为阶梯教室。没有对应出口时，当前位置保持不变。
 
+### 原版编译与运行复验
+
+将个人 Fork 克隆到本地后，用 git remote -v 核对 origin。为避免切换正在开发的分支，可从原版提交 9c68839 单独导出源码。在仓库根目录用 PowerShell 执行：
+
+~~~powershell
+$original = New-Item -ItemType Directory (Join-Path $env:TEMP ('zuul-original-' + [guid]::NewGuid()))
+git archive --output="$original/source.zip" 9c68839 src
+Expand-Archive "$original/source.zip" "$original/source"
+$files = Get-ChildItem "$original/source/src" -Recurse -Filter *.java | Select-Object -ExpandProperty FullName
+javac --release 11 -encoding UTF-8 -d "$original/classes" $files
+java -cp "$original/classes" cn.edu.whut.sept.zuul.Main
+~~~
+
+依次输入 help、go east、go up、quit now、quit。原版依次列出 go、quit、help，进入阶梯教室，提示没有出口，拒绝带参数的退出，最后正常退出。
+
 ## 2. 代码标注与命令分派改进
 
 原有包、类和方法注释保留并按现有行为校正，新加的类和方法补充了 Javadoc。例如，Room.getExit 的返回说明指出不存在出口时返回 null；Game 的移动和回退方法说明了什么时候写入或取出历史；TeleportRoom 说明了候选落点和每次进入重新抽取的规则。
@@ -66,7 +81,7 @@ classDiagram
 2. **单步回退。** 一次成功移动会把出发房间压入历史栈。输入一次 back，取出栈顶房间并回到那里，无须寻找反向出口。
 3. **多级回退。** 连续输入 back 按相反顺序取出各次移动的出发房间。回退不会再次写入历史；无效方向、缺少移动参数和带参数的 back 也不会修改已有记录。历史耗尽后再次回退，会提示没有前一个房间。
 4. **随机传送室。** 从行政办公室向北可以进入传送室。每次进入都会从正门外、阶梯教室、校园酒吧和计算机实验室中抽取一个落点。进入传送室并到达目的地算一次移动，因此从落点输入 back 会回到行政办公室。普通房间和传送室通过 Room.onEnter 实现不同的进入行为，移动命令统一调用这一方法。
-5. **本地数据库（README 选项 8）。** GameStore 通过 JDBC 访问 SQLite。`game_save` 表保存当前位置的固定房间编号和按栈顶到栈底排列的历史；`user_settings` 表独立保存自动显示物品的开关。`save` 覆盖唯一存档，`load` 恢复位置和历史。读档前验证全部房间编号，避免部分恢复后破坏当前状态。`autoitems on` 和 `autoitems off` 立即保存设置，下次启动自动读取；直接输入 `autoitems` 可查询。退出不会自动存档，静态地图和默认物品仍由程序初始化。 存档快照分别保存位置与历史；首次只读查询不创建文件，已有数据库使用只读连接，旧版表结构仍可直接读取。
+5. **本地数据库（README 选项 8）。** GameStore 通过 JDBC 访问 SQLite。`game_save` 表保存当前位置的固定房间编号和按栈顶到栈底排列的历史；`user_settings` 表独立保存自动显示物品的开关。`save` 覆盖唯一存档，`load` 恢复位置和历史。读档前验证全部房间编号，避免部分恢复后破坏当前状态。`autoitems on` 和 `autoitems off` 立即保存设置，下次启动自动读取；直接输入 `autoitems` 可查询。退出不会自动存档，静态地图和默认物品仍由程序初始化。存档快照分别保存位置与历史；首次只读查询不创建文件，已有数据库使用只读连接，旧版表结构仍可直接读取。
 
 ## 4. 运行与测试结果
 
@@ -78,6 +93,18 @@ mvn compile exec:java
 ~~~
 
 使用 JDK 21 按 Java 11 目标进行干净构建，共运行 **18 项 JUnit 测试**：CommandWordsTest 2 项、GameTest 11 项、RoomTest 5 项，失败、错误和跳过均为 0。Maven 将结果写入 `target/surefire-reports/`。命令测试使用脚本化输入，传送测试控制随机下标或种子，数据库测试使用独立临时目录。
+
+### 源码标注检查
+
+在仓库根目录用 PowerShell 执行以下命令，分别检查 Java 11 兼容性、编译告警和 Javadoc 标注（含非公开成员）：
+
+~~~powershell
+$files = Get-ChildItem src -Recurse -Filter *.java | Select-Object -ExpandProperty FullName
+javac --release 11 -encoding UTF-8 -Xlint:all -Werror -d target/strict-classes $files
+javadoc -quiet -private -encoding UTF-8 -charset UTF-8 -docencoding UTF-8 -Xdoclint:all -Werror -d target/javadoc $files
+~~~
+
+两项检查均通过。生成的类文件和说明页面位于 target/，不纳入版本控制。
 
 ### 单元测试与功能回归用例
 
@@ -104,7 +131,7 @@ mvn compile exec:java
 
 ### 手动复验路线
 
-启动后依次输入 `help`、`go south`、`look`、`go east`、`go north`、`save`、`quit`。在实验室能看到两件物品，从行政办公室进入传送室后保存的是实际落点。重启并输入 `load`，连续三次 `back` 应依次到达行政办公室、实验室、正门外；再回退一次应提示没有上一房间。传送和读档的实际结果以上表的自动化用例为准。
+启动后依次输入 `help`、`go south`、`look`、`go east`、`go north`、`save`、`quit`。在实验室能看到两件物品，从行政办公室进入传送室后保存的是实际落点。重启并输入 `load`，连续三次 `back` 应依次到达行政办公室、实验室、正门外；再回退一次应提示没有上一房间。落点可能随运行变化；读档应恢复保存时的那个落点。另可在首轮移动前输入 autoitems on，重启后输入 autoitems 应仍显示 on。若要观察初次读档提示，请在没有 zuul.db 的独立目录运行。
 
 ## 5. README 要求与交付对照
 
@@ -116,3 +143,5 @@ mvn compile exec:java
 | 选择功能并完整实现 | 已实现题目选项 1、2、3、4、8。其中 2 和 3 由同一个历史栈实现；其余选项属于可选示例。 |
 | 编写并执行测试 | 第 4 节列出全部 18 项测试与对应验证点，并给出复验命令。 |
 | 提交代码、UML 和报告 | 代码、测试和报告均纳入版本控制。`f6cdf1e` 扩充命令与房间交互，`a6f55cb` 改进 SQLite，`612b8e0` 改进随机传送。 |
+
+课程模板版报告见 [软件工程实践报告（公开版）](docs/practice-report.docx)，其中保留原版运行、各项功能演示、测试结果和问题定位的截图。

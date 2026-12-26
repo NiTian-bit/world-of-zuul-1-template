@@ -74,4 +74,9 @@ mvn compile exec:java
 
 游戏内输入 help 查看命令。save 覆盖本地单槽存档，load 恢复位置和回退历史；autoitems on/off 修改自动显示物品的设置，直接输入 autoitems 查看当前设置。设置立即保存，游戏进度需要手动存档。运行产生的 zuul.db 及其辅助文件不纳入版本控制。
 
-项目结构、类图与测试说明见 [REPORT.md](REPORT.md)。
+### 交付文件
+
+- [REPORT.md](REPORT.md)：原版结构、功能设计、复验路线、18 项测试及任务对照。
+- [原版 UML 类图](docs/original-class-diagram.png)与 [Draw.io 源图](docs/软件工程实践类图.drawio)：类关系及可编辑文件。
+- [软件工程实践报告（公开版）](docs/practice-report.docx)：按课程模板整理，含运行截图、问题分析和实践总结。
+- [游戏源码](src/cn/edu/whut/sept/zuul)与 [JUnit 测试](test/cn/edu/whut/sept/zuul)：测试通过 Maven 执行。
